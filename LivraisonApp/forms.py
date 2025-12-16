@@ -8,6 +8,7 @@ class LivraisonForm(forms.ModelForm):
 
         # 🔹 Champs que le client manipule directement
         fields = [
+            "id_client",
             "id_commande",
             "adresse_complete",
             "latitude",
@@ -15,6 +16,7 @@ class LivraisonForm(forms.ModelForm):
         ]
 
         labels = {
+            "id_client": "ID Client",
             "id_commande": "Numéro de commande",
             "adresse_complete": "Adresse de livraison",
             "latitude": "Latitude",
@@ -22,6 +24,10 @@ class LivraisonForm(forms.ModelForm):
         }
 
         widgets = {
+            "id_client": forms.NumberInput(attrs={
+                "placeholder": "Ex : 501",
+                "class": "form-control",
+            }),
             "id_commande": forms.NumberInput(attrs={
                 "placeholder": "Ex : 1023",
                 "class": "form-control",
@@ -35,3 +41,6 @@ class LivraisonForm(forms.ModelForm):
             "latitude": forms.HiddenInput(),
             "longitude": forms.HiddenInput(),
         }
+        # formulaire pour que le client saisisse son ID
+class ClientLivraisonSearchForm(forms.Form):
+    id_client = forms.IntegerField(label="ID Client", required=True)

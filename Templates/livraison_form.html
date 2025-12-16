@@ -124,45 +124,56 @@
         </div>
     {% endif %}
 
-    <form method="post" novalidate>
-        {% csrf_token %}
+<form method="post" novalidate onsubmit="return confirmerLivraison();">
+    {% csrf_token %}
 
-        <div class="form-group">
-            <label for="{{ form.id_commande.id_for_label }}">Numéro de commande</label>
-            {{ form.id_commande }}
-            {% if form.id_commande.errors %}
-                <div class="errors">{{ form.id_commande.errors }}</div>
-            {% endif %}
-        </div>
-
-        
-
-        <!-- Carte Leaflet -->
-        <div id="map"></div>
-
-        <p class="help-text">
-            Cliquez sur la carte pour choisir le point de livraison. L'adresse sera remplie automatiquement.
-        </p>
-
-        {{ form.latitude }}
-        {{ form.longitude }}
-
-        {% if form.latitude.errors %}
-            <div class="errors">{{ form.latitude.errors }}</div>
+    <div class="form-group">
+        <label for="{{ form.id_client.id_for_label }}">ID Client :</label>
+        {{ form.id_client }}
+        {% if form.id_client.errors %}
+            <div class="errors">{{ form.id_client.errors }}</div>
         {% endif %}
-        {% if form.longitude.errors %}
-            <div class="errors">{{ form.longitude.errors }}</div>
-        {% endif %}
+    </div>
 
-        <button type="submit">Confirmer la livraison</button>
-    </form>
-<div class="form-group">
-            <label for="{{ form.adresse_complete.id_for_label }}">Adresse de livraison</label>
-            {{ form.adresse_complete }}
-            {% if form.adresse_complete.errors %}
-                <div class="errors">{{ form.adresse_complete.errors }}</div>
-            {% endif %}
-        </div>
+    <div class="form-group">
+        <label for="{{ form.id_commande.id_for_label }}">Numéro de commande</label>
+        {{ form.id_commande }}
+        {% if form.id_commande.errors %}
+            <div class="errors">{{ form.id_commande.errors }}</div>
+        {% endif %}
+    </div>
+
+   
+
+    <!-- Carte Leaflet -->
+    <div id="map"></div>
+
+    <p class="help-text">
+        Cliquez sur la carte pour choisir le point de livraison. L'adresse sera remplie automatiquement.
+    </p>
+
+    {{ form.latitude }}
+    {{ form.longitude }}
+
+    {% if form.latitude.errors %}
+        <div class="errors">{{ form.latitude.errors }}</div>
+    {% endif %}
+    {% if form.longitude.errors %}
+        <div class="errors">{{ form.longitude.errors }}</div>
+    {% endif %}
+
+    <button type="submit">Confirmer la livraison</button>
+     <!-- ✅ Adresse à l’intérieur du form -->
+    <div class="form-group">
+        <label for="{{ form.adresse_complete.id_for_label }}">Adresse de livraison</label>
+        {{ form.adresse_complete }}
+        {% if form.adresse_complete.errors %}
+            <div class="errors">{{ form.adresse_complete.errors }}</div>
+        {% endif %}
+    </div>
+</form>
+
+
     <a href="{% url 'livraison_list_client' %}" class="back-link">Voir mes livraisons</a>
 
     <!-- Leaflet JS -->
@@ -218,6 +229,22 @@
                 .catch(error => console.error("Erreur reverse geocoding:", error));
         });
     </script>
+    <script>
+    function confirmerLivraison() {
+        const clientId = document.getElementById('id_client')?.value || "";
+        const commandeId = document.getElementById('id_commande')?.value || "";
+        const adresse = document.getElementById('id_adresse_complete')?.value || "";
+
+        let message = "Voulez-vous vraiment confirmer cette livraison ?\n\n";
+        message += "ID Client : " + (clientId || "-") + "\n";
+        message += "ID Commande : " + (commandeId || "-") + "\n";
+        message += "Adresse : " + (adresse || "-") + "\n\n";
+        message += "Cliquer sur OK pour confirmer, Annuler pour revenir au formulaire.";
+
+        return confirm(message);
+    }
+</script>
+
 
 </body>
 </html>

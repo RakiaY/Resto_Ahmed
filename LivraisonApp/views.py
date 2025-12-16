@@ -1,6 +1,6 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from .models import Livraison
-from .forms import LivraisonForm
+from .forms import LivraisonForm , ClientLivraisonSearchForm
 # 🔽 IMPORTS API DRF À AJOUTER EN HAUT DU FICHIER
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -10,14 +10,60 @@ from django.views.decorators.http import require_POST
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 
-# LISTE
+# LISTE GÉRANT AVEC FILTRES
 def livraison_list(request):
-    livraisons = Livraison.objects.all().order_by("-date_sortie")
-    return render(request, "livraisons_gerant.html", {"livraisons": livraisons})
-def livraison_list_client(request):
-    livraisons = Livraison.objects.all().order_by("-date_sortie")
-    return render(request, "livraisons_client.html", {"livraisons": livraisons})
+    # Récupérer les filtres depuis l'URL (?statut=...&livreur=...)
+    statut_filter = request.GET.get("statut", "").strip()
+    livreur_filter = request.GET.get("livreur", "").strip()
 
+    # Base queryset
+    livraisons = Livraison.objects.all().order_by("-date_sortie")
+
+    # Filtre par statut si choisi
+    if statut_filter:
+        livraisons = livraisons.filter(statut=statut_filter)
+
+    # Filtre par livreur si choisi
+    if livreur_filter:
+        livraisons = livraisons.filter(id_livreur=livreur_filter)
+
+    # Pour alimenter la liste déroulante des statuts
+    statuts = Livraison.STATUT_LIVRAISON  # tes choices
+
+    # Pour alimenter la liste des livreurs (ids distincts non nuls)
+    livreurs = (
+        Livraison.objects.exclude(id_livreur__isnull=True)
+        .values_list("id_livreur", flat=True)
+        .distinct()
+    )
+
+    context = {
+        "livraisons": livraisons,
+        "statuts": statuts,
+        "livreurs": livreurs,
+        "statut_filter": statut_filter,
+        "livreur_filter": livreur_filter,
+    }
+    return render(request, "livraisons_gerant.html", context)
+
+def livraison_list_client(request):
+    livraisons = None
+    id_client = None
+
+    if request.method == 'POST':
+        form = ClientLivraisonSearchForm(request.POST)
+        if form.is_valid():
+            id_client = form.cleaned_data['id_client']
+            livraisons = Livraison.objects.filter(id_client=id_client).order_by('-date_creation')
+    else:
+        form = ClientLivraisonSearchForm()
+
+    context = {
+        'form': form,
+        'livraisons': livraisons,
+        'id_client': id_client,
+    }
+    return render(request, 'livraison_list_client.html', context)
 
 # CREATE
 def livraison_create(request):
@@ -25,16 +71,56 @@ def livraison_create(request):
         form = LivraisonForm(request.POST)
         if form.is_valid():
             livraison = form.save(commit=False)
-
-            # statut par défaut géré par le modèle ("en_cours")
-            # id_livreur, id_client restent null pour l'instant
-
+            # ici tu peux encore modifier livraison si besoin
             livraison.save()
-            return redirect("livraison_list_client")  # vers la liste des livraisons
+
+            # 🔴 Redirection vers la page de suivi du client concerné
+            return redirect(
+                "suivi_livraisons_client",
+                client_id=livraison.id_client
+            )
     else:
         form = LivraisonForm()
 
     return render(request, "livraison_form.html", {"form": form})
+
+
+from django.shortcuts import render, redirect
+from django.utils import timezone
+from .models import Livraison
+
+def creer_livraison_client(request):
+    if request.method == 'POST':
+        client_id = request.POST.get('client_id')
+        commande_id = request.POST.get('commande_id')
+        adresse = request.POST.get('adresse_livraison')
+
+        # ⚠️ Tu peux ajouter des validations ici (champs vides, etc.)
+        livraison = Livraison.objects.create(
+            client_id=client_id,
+            commande_id=commande_id,
+            adresse_livraison=adresse,
+            statut='EN_ATTENTE'
+        )
+
+        # après création, on redirige le client vers le suivi de SES livraisons
+        return redirect('suivi_livraisons_client', client_id=client_id)
+
+    return render(request, 'livraison_form.html')
+def suivi_livraisons_client(request, client_id):
+    """
+    Affiche uniquement les livraisons du client dont l'ID est passé dans l'URL.
+    Ex : /livraisons/client/1/
+    """
+    livraisons = Livraison.objects.filter(id_client=client_id).order_by("-date_sortie")
+
+    context = {
+        "client_id": client_id,
+        "livraisons": livraisons,
+    }
+    # ⚠️ adapte le chemin au VRAI emplacement du template
+    return render(request, "suivi_livraisons_client.html", context)
+
 
 # UPDATE
 def livraison_update(request, pk):
@@ -154,11 +240,31 @@ def livraison_create_gerant(request):
 from django.views.decorators.http import require_POST
 
 def livreur_livraisons(request, livreur_id):
-    """Interface d'un livreur : voit uniquement ses livraisons."""
-    livraisons = Livraison.objects.filter(id_livreur=livreur_id).order_by("-date_sortie")
+    # Récupérer le filtre statut depuis l'URL (?statut=...)
+    statut_filter = request.GET.get("statut", "").strip()
+
+    # Base : livraisons de CE livreur
+    livraisons = Livraison.objects.filter(id_livreur=livreur_id)
+
+    # Si un statut est choisi → on filtre
+    if statut_filter:
+        livraisons = livraisons.filter(statut=statut_filter)
+
+    livraisons = livraisons.order_by("-date_sortie")
+
+    # Statuts disponibles pour la liste déroulante du livreur (pour filtre + changement de statut)
+    livreur_statuts = [
+        ('en_cours', 'En cours'),
+        ('livree', 'Livrée'),
+        ('retour', 'Retour'),
+        ('annulee', 'Annulée'),
+    ]
+
     context = {
         "livraisons": livraisons,
         "livreur_id": livreur_id,
+        "livreur_statuts": livreur_statuts,
+        "statut_filter": statut_filter,  # 🔴 pour garder la sélection dans le template
     }
     return render(request, "livraisons_livreur.html", context)
 
@@ -208,20 +314,3 @@ def livreur_update_statut_row(request, livreur_id, pk):
         livraison.save()
 
     return redirect("livreur_livraisons", livreur_id=livreur_id)
-def livreur_livraisons(request, livreur_id):
-    livraisons = Livraison.objects.filter(id_livreur=livreur_id).order_by("-date_sortie")
-
-    # Statuts disponibles pour la liste déroulante du livreur
-    livreur_statuts = [
-        ('en_cours', 'En cours'),
-        ('livree', 'Livrée'),
-        ('retour', 'Retour'),
-        ('annulee', 'Annulée'),
-    ]
-
-    context = {
-        "livraisons": livraisons,
-        "livreur_id": livreur_id,
-        "livreur_statuts": livreur_statuts,
-    }
-    return render(request, "livraisons_livreur.html", context)

@@ -3,7 +3,8 @@ from . import views
 
 urlpatterns = [
     path("livraisons/", views.livraison_list, name="livraison_list"),
-    path("livraisons/client/", views.livraison_list_client, name="livraison_list_client"),
+    path('livraisons/client/<int:client_id>/', views.suivi_livraisons_client, name='suivi_livraisons_client'),
+    path('livraisons/client/', views.livraison_list_client, name='livraison_list_client'),
     path("livraisons/ajouter/", views.livraison_create, name="livraison_create"),
     path("livraisons/<int:pk>/modifier/", views.livraison_update, name="livraison_update"),
     path("livraisons/<int:pk>/supprimer/", views.livraison_delete, name="livraison_delete"),

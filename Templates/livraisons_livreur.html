@@ -193,7 +193,70 @@
             font-size: 13px;
             cursor: pointer;
         }
-    </style>
+    .filter-bar {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+        margin-bottom: 18px;
+        padding: 10px 14px;
+        background: #ffffff;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        border: 1px solid #e2e6ea;
+    }
+    .filter-group {
+        display: flex;
+        flex-direction: column;
+        min-width: 180px;
+    }
+    .filter-group label {
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 4px;
+        color: #555;
+    }
+    .filter-group select {
+        padding: 6px 10px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        font-size: 14px;
+        background-color: #fdfdfd;
+    }
+    .filter-actions {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+    }
+    .btn-primary {
+        padding: 7px 14px;
+        border-radius: 6px;
+        border: none;
+        background-color: #007bff;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .btn-primary:hover {
+        background-color: #0064d1;
+    }
+    .btn-secondary {
+        padding: 7px 12px;
+        border-radius: 6px;
+        border: 1px solid #ced4da;
+        background-color: #f8f9fa;
+        color: #333;
+        font-size: 13px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .btn-secondary:hover {
+        background-color: #e9ecef;
+    }
+</style>
+
 </head>
 <body>
 <div class="page">
@@ -202,19 +265,48 @@
     <div class="subtitle">
         Interface livreur #{{ livreur_id }} – mise à jour du statut et visualisation sur carte.
     </div>
+    <h1>Mes livraisons (Livreur n° {{ livreur_id }})</h1>
+
+<form method="get" class="filter-bar">
+    <div class="filter-group">
+        <label for="statut">Filtrer par statut</label>
+        <select name="statut" id="statut">
+            <option value="">Tous les statuts</option>
+            {% for code, label in livreur_statuts %}
+                <option value="{{ code }}" {% if code == statut_filter %}selected{% endif %}>
+                    {{ label }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="filter-actions">
+        <button type="submit" class="btn-primary">
+            🔍 Appliquer
+        </button>
+        <a href="{% url 'livreur_livraisons' livreur_id=livreur_id %}" class="btn-secondary">
+            ↺ Réinitialiser
+        </a>
+    </div>
+</form>
+
 
 
     <div class="card">
         <table>
             <thead>
             <tr>
-                <th>#</th>
-                <th>Date</th>
-                <th>Commande</th>
-                <th>Adresse / Position</th>
-                <th>Statut</th>
-                <th>Action</th>
-            </tr>
+    <th>#</th>
+    <th>Client</th>          <!-- ✅ nouveau -->
+    <th>numero client</th>      <!-- ✅ nouveau -->
+        <th>numero client</th>      <!-- ✅ nouveau -->
+
+    <th>Date</th>
+    <th>Commande</th>
+    <th>Adresse / Position</th>
+    <th>Statut</th>
+    <th>Action</th>
+</tr>
             </thead>
             <tbody>
             {% for l in livraisons %}
@@ -223,6 +315,22 @@
                     {% csrf_token %}
                     <tr>
                         <td>{{ l.id }}</td>
+                        <td>
+    {% if l.id_client %}
+        C-{{ l.id_client }}         <!-- ex: C-101 -->
+    {% else %}
+        —
+    {% endif %}
+</td>
+
+<td>
+    {% if l.id_client %}
+        Client {{ l.id_client }}    <!-- placeholder en attendant le vrai nom -->
+    {% else %}
+        Num non disponible
+    {% endif %}
+</td>
+
                         <td>{{ l.date_sortie|date:"d/m/Y H:i" }}</td>
                         <td>{{ l.id_commande }}</td>
 
